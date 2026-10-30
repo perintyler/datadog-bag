@@ -6,4 +6,19 @@ description: Datadog metrics, logs, traces, monitors, and events
 mcp-servers:
   datadog-mcp:
     type: http
-    url: https://mcp.datadoghq.com/api/unstable/mcp-server/mcp
+    url: https://mcp.datadoghq.com/api/unstable/mcp-server/mcp?toolsets=core,dashboards,logs,metrics,monitors,traces
+    # Datadog's hosted server takes the same API/app key pair as the REST API.
+    # Declared as url headers rather than an mcp-remote command because remote
+    # bags may not launch local processes.
+    headers:
+      DD-API-KEY: ${DD_API_KEY}
+      DD-APPLICATION-KEY: ${DD_APP_KEY}
+secrets:
+  DD_API_KEY:
+    in: vault
+    item: DD_API_KEY
+    field: password
+  DD_APP_KEY:
+    in: vault
+    item: DD_APP_KEY
+    field: password

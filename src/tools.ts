@@ -1,17 +1,18 @@
-import { type ToolContext } from "@barry-rocks/sdk/bags";
+import { Barry } from "@barry-rocks/sdk";
+import { type ToolContext } from "@barry-rocks/sdk/tools";
 import { defineTool } from "@barry-rocks/sdk/tools";
 import { z } from "zod";
 import { DatadogService } from "./index.js";
 
-// DD_API_KEY/DD_APP_KEY are per-profile secrets resolved from context.secrets
+// DD_API_KEY/DD_APP_KEY are per-profile secrets resolved from the bag SDK accessor
 // (see manifest). DD_SITE is config and stays in process.env (read inside
 // DatadogService). Build the service per-call so rotated secrets take effect.
 const DD_SECRETS = ["DD_API_KEY", "DD_APP_KEY"];
 
-function getService(context?: ToolContext): DatadogService {
+async function getService(context?: ToolContext): Promise<DatadogService> {
   return new DatadogService({
-    apiKey: context?.secrets.DD_API_KEY,
-    appKey: context?.secrets.DD_APP_KEY,
+    apiKey: (await Barry.bag("datadog").secret("DD_API_KEY")),
+    appKey: (await Barry.bag("datadog").secret("DD_APP_KEY")),
   });
 }
 
@@ -37,7 +38,7 @@ Examples:
     limit: z.number().min(1).max(1000).default(50).describe("Maximum number of logs to return (default: 50)"),
   },
   handler: async ({ query, service, timeframe, limit }, context) => {
-    const dd = getService(context);
+    const dd = (await getService(context));
     const response = await dd.searchLogs({ query, service, timeframe, limit });
 
     const logs = response.data.map((log: any) => ({
@@ -76,7 +77,7 @@ Use this to find distributed traces, slow requests, and errors in your services.
     limit: z.number().min(1).max(1000).default(50).describe("Maximum number of spans to return (default: 50)"),
   },
   handler: async ({ query, service, operation, timeframe, min_duration, status, limit }, context) => {
-    const dd = getService(context);
+    const dd = (await getService(context));
     const response = await dd.searchSpans({ query, service, operation, timeframe, limit, minDuration: min_duration, status });
 
     const spans = response.data.map((span: any) => {
@@ -112,7 +113,7 @@ export const getTrace = defineTool({
     trace_id: z.string().describe("The trace ID to retrieve"),
   },
   handler: async ({ trace_id }, context) => {
-    const dd = getService(context);
+    const dd = (await getService(context));
     const response = await dd.getTraceSpans(trace_id);
 
     const spans = response.data
@@ -154,7 +155,7 @@ Examples:
     timeframe: z.string().default("1h").describe("Time window (default: 1h)"),
   },
   handler: async ({ query, timeframe }, context) => {
-    const dd = getService(context);
+    const dd = (await getService(context));
     const response = await dd.queryMetrics(query, timeframe);
 
     if (response.error) throw new Error(response.error);
@@ -184,7 +185,7 @@ export const listMonitors = defineTool({
     alerting_only: z.boolean().default(false).describe("Only show monitors in Alert or Warn state"),
   },
   handler: async ({ tags, status, alerting_only }, context) => {
-    const dd = getService(context);
+    const dd = (await getService(context));
     const monitors = alerting_only ? await dd.getAlertingMonitors() : await dd.listMonitors({ tags, status });
 
     const formatted = monitors.map((m: any) => ({
@@ -224,7 +225,7 @@ export const getMonitor = defineTool({
     monitor_id: z.number().describe("The monitor ID"),
   },
   handler: async ({ monitor_id }, context) => {
-    const dd = getService(context);
+    const dd = (await getService(context));
     const monitor = await dd.getMonitor(monitor_id);
 
     return {
@@ -262,7 +263,7 @@ Examples:
     limit: z.number().min(1).max(1000).default(50).describe("Maximum number of events to return (default: 50)"),
   },
   handler: async ({ query, timeframe, limit }, context) => {
-    const dd = getService(context);
+    const dd = (await getService(context));
     const response = await dd.searchEvents({ query, timeframe, limit });
 
     const events = response.data.map((event: any) => ({
@@ -293,8 +294,8 @@ export const datadogStatus = defineTool({
   secrets: DD_SECRETS,
   schema: {},
   handler: async (_params, context) => {
-    const hasApiKey = !!context?.secrets.DD_API_KEY;
-    const hasAppKey = !!context?.secrets.DD_APP_KEY;
+    const hasApiKey = !!(await Barry.bag("datadog").secret("DD_API_KEY"));
+    const hasAppKey = !!(await Barry.bag("datadog").secret("DD_APP_KEY"));
     const site = process.env.DD_SITE || "datadoghq.com";
 
     let connected = false;
@@ -302,7 +303,7 @@ export const datadogStatus = defineTool({
 
     if (hasApiKey && hasAppKey) {
       try {
-        connected = await getService(context).validate();
+        connected = await (await getService(context)).validate();
       } catch (e) {
         error = e instanceof Error ? e.message : String(e);
       }
