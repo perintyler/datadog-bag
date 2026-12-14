@@ -37,6 +37,7 @@ Examples:
     timeframe: z.string().default("1h").describe("Time window: 15m, 1h, 6h, 24h, 7d, etc. (default: 1h)"),
     limit: z.number().min(1).max(1000).default(50).describe("Maximum number of logs to return (default: 50)"),
   },
+  paths: [],
   handler: async ({ query, service, timeframe, limit }, context) => {
     const dd = (await getService(context));
     const response = await dd.searchLogs({ query, service, timeframe, limit });
@@ -76,6 +77,7 @@ Use this to find distributed traces, slow requests, and errors in your services.
     status: z.enum(["ok", "error"]).optional().describe("Filter by span status"),
     limit: z.number().min(1).max(1000).default(50).describe("Maximum number of spans to return (default: 50)"),
   },
+  paths: [],
   handler: async ({ query, service, operation, timeframe, min_duration, status, limit }, context) => {
     const dd = (await getService(context));
     const response = await dd.searchSpans({ query, service, operation, timeframe, limit, minDuration: min_duration, status });
@@ -112,6 +114,7 @@ export const getTrace = defineTool({
   schema: {
     trace_id: z.string().describe("The trace ID to retrieve"),
   },
+  paths: [],
   handler: async ({ trace_id }, context) => {
     const dd = (await getService(context));
     const response = await dd.getTraceSpans(trace_id);
@@ -154,6 +157,7 @@ Examples:
     query: z.string().describe("Datadog metrics query"),
     timeframe: z.string().default("1h").describe("Time window (default: 1h)"),
   },
+  paths: [],
   handler: async ({ query, timeframe }, context) => {
     const dd = (await getService(context));
     const response = await dd.queryMetrics(query, timeframe);
@@ -184,6 +188,7 @@ export const listMonitors = defineTool({
     status: z.enum(["Alert", "Warn", "No Data", "OK"]).optional().describe("Filter by monitor status"),
     alerting_only: z.boolean().default(false).describe("Only show monitors in Alert or Warn state"),
   },
+  paths: [],
   handler: async ({ tags, status, alerting_only }, context) => {
     const dd = (await getService(context));
     const monitors = alerting_only ? await dd.getAlertingMonitors() : await dd.listMonitors({ tags, status });
@@ -224,6 +229,7 @@ export const getMonitor = defineTool({
   schema: {
     monitor_id: z.number().describe("The monitor ID"),
   },
+  paths: [],
   handler: async ({ monitor_id }, context) => {
     const dd = (await getService(context));
     const monitor = await dd.getMonitor(monitor_id);
@@ -262,6 +268,7 @@ Examples:
     timeframe: z.string().default("24h").describe("Time window (default: 24h)"),
     limit: z.number().min(1).max(1000).default(50).describe("Maximum number of events to return (default: 50)"),
   },
+  paths: [],
   handler: async ({ query, timeframe, limit }, context) => {
     const dd = (await getService(context));
     const response = await dd.searchEvents({ query, timeframe, limit });
@@ -293,6 +300,7 @@ export const datadogStatus = defineTool({
   description: "Check the status of the Datadog MCP server and validate API credentials.",
   secrets: DD_SECRETS,
   schema: {},
+  paths: [],
   handler: async (_params, context) => {
     const hasApiKey = !!(await Barry.bag("datadog").secret("DD_API_KEY"));
     const hasAppKey = !!(await Barry.bag("datadog").secret("DD_APP_KEY"));
